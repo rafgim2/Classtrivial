@@ -628,11 +628,13 @@
     body.teacher-playing-mode .card {
       display: flex;
       flex-direction: column;
-      justify-content: center;
+      /* Mantiene las preguntas arriba aunque el ranking sea muy largo y estire la columna. */
+      justify-content: flex-start;
     }
 
     body.teacher-playing-mode #screenGame {
       min-height: auto;
+      width: 100%;
     }
 
     body.teacher-playing-mode .side-card {
@@ -1705,6 +1707,56 @@
       100% { filter: brightness(1); transform: scale(1); }
     }
 
+
+
+    /* ✅ Corrección LliureX/Firefox: evita que el nombre empuje la puntuación fuera
+       de la pastilla del ranking. Mantiene visible el marcador y recorta solo el
+       texto del nombre si no cabe, en profesor, alumno y ranking final. */
+    .layout,
+    .layout > *,
+    .card,
+    .side-card,
+    #rankingSection,
+    .players-list,
+    .ranking-list,
+    .final-ranking-list {
+      min-width: 0;
+    }
+
+    .player-chip {
+      width: 100%;
+      max-width: 100%;
+      min-width: 0;
+      overflow: visible;
+    }
+
+    .player-main {
+      flex: 1 1 auto;
+      min-width: 0;
+      max-width: 100%;
+      overflow: hidden;
+    }
+
+    .player-name {
+      min-width: 0;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+
+    .score-value {
+      flex: 0 0 auto;
+      margin-left: auto;
+      min-width: 3.4ch;
+      white-space: nowrap;
+      line-height: 1;
+    }
+
+    #rankingList .score-value,
+    .final-ranking-list .score-value {
+      padding-left: 0.35em;
+    }
+
     @media (prefers-reduced-motion: reduce) {
       body,
       body::after,
@@ -1817,7 +1869,7 @@
           <p class="subtitle">Preguntas generadas por IA para competir, aprender y pasarlo bien.</p>
 
           <div class="notice">
-            👩‍🏫 <strong>Profesor:</strong> inicia sesión con Google y pulsa <strong>Crear sala nueva</strong>. La app generará un código al azar automáticamente.<br>
+            👩‍🏫 <strong>Profesor:</strong> inicia sesión con Google y pulsa <strong>Crear sala nueva</strong>. Tendrás 3 pruebas gratis y podrás comprar más partidas cuando quieras.<br>
             👦 <strong>Alumnos:</strong> escriben el código que les dé el profesor y luego ponen su nombre.
           </div>
 
@@ -2042,7 +2094,7 @@
         </div>
 
         <p class="small-note">
-          Sala actual: <strong id="sideRoomCode">—</strong>. 
+          Sala actual: <strong id="sideRoomCode">—</strong>.
         </p>
 
         <div class="copyright-note">
@@ -2083,7 +2135,7 @@
     const AUTHORIZED_HOSTS_COLLECTION = "trivialAuthorizedHosts";
     const CREDITS_COLLECTION = "trivialUserCredits";
     const FREE_TRIAL_LIMIT = 3;
-    const PURCHASE_PAGE_URL = "https://rafgim2.github.io/Licencias";
+    const PURCHASE_PAGE_URL = "https://rafgim2.github.io/Licencias/";
 
     /************************************************************
      * IMPORTS DE FIREBASE
@@ -2455,13 +2507,14 @@
     }
 
     async function createNewRoom() {
-      if (!isAllowedHostAccount) {
-        showNotice("roomNotice", "Para crear una sala tienes que iniciar sesión con la cuenta autorizada del profesor.");
+      if (!currentUser) {
+        showNotice("roomNotice", "Para crear una sala tienes que iniciar sesión con Google.");
         return;
       }
 
+      const isAdminAccount = isAdminUnlimitedAccount();
       const creditsInfo = getCreditsInfo();
-      if (creditsInfo.total <= 0) {
+      if (!isAdminAccount && creditsInfo.total <= 0) {
         showNotice("roomNotice", "No te quedan partidas disponibles. Compra un pack para poder crear una sala nueva.");
         return;
       }
@@ -2688,9 +2741,9 @@
       const freeText = $("creditsFreeText");
       if (!box || !text || !freeText) return;
 
-      // La cuenta administradora tiene partidas ilimitadas: no tiene sentido
-      // mostrarle contador ni botón de compra.
-      const shouldShow = Boolean(currentUser && isAllowedHostAccount && !isAdminUnlimitedAccount());
+      // La cuenta principal no muestra contador, compras ni partidas disponibles:
+      // puede crear partidas ilimitadas.
+      const shouldShow = Boolean(currentUser) && !isAdminUnlimitedAccount();
       box.classList.toggle("hidden", !shouldShow);
 
       if (!shouldShow) return;
@@ -2720,25 +2773,101 @@
       return message || "No se ha podido comprobar o descontar la partida disponible.";
     }
 
-    async function consumeCreditForGame() {
-      const consumeTrivialCredit = httpsCallable(functions, "consumeTrivialCredit");
-      const result = await consumeTrivialCredit({
-        roomCode: roomCode || ""
-      });
+    function getNextCreditToConsume() {
+      const info = getCreditsInfo();
 
-      if (result.data) {
-        userCredits = {
-          ...(userCredits || {}),
-          creditsRemaining: result.data.creditsRemaining,
-          creditsPurchasedTotal: result.data.creditsPurchasedTotal,
-          freeCreditsUsed: result.data.freeCreditsUsed,
-          creditsUsedTotal: result.data.creditsUsedTotal,
+      if (info.paid > 0) {
+        return {
+          type: "paid",
+          paidBefore: info.paid,
+          freeUsedBefore: info.freeUsed,
+          freeRemainingBefore: info.freeRemaining
         };
-        updateCreditsBox();
-        updateRoomAccessButtons();
       }
 
-      return result.data;
+      if (info.freeRemaining > 0) {
+        return {
+          type: "free",
+          paidBefore: info.paid,
+          freeUsedBefore: info.freeUsed,
+          freeRemainingBefore: info.freeRemaining
+        };
+      }
+
+      return {
+        type: "none",
+        paidBefore: info.paid,
+        freeUsedBefore: info.freeUsed,
+        freeRemainingBefore: info.freeRemaining
+      };
+    }
+
+    function applyConsumedCreditResult(data = {}, creditToConsume) {
+      if (!creditToConsume || creditToConsume.type === "none") return data;
+
+      const fallbackPaid = creditToConsume.type === "paid"
+        ? Math.max(0, creditToConsume.paidBefore - 1)
+        : creditToConsume.paidBefore;
+
+      const fallbackFreeUsed = creditToConsume.type === "free"
+        ? Math.min(FREE_TRIAL_LIMIT, creditToConsume.freeUsedBefore + 1)
+        : creditToConsume.freeUsedBefore;
+
+      const normalized = {
+        ...(userCredits || {}),
+        ...(data || {}),
+        creditsRemaining: Number.isFinite(Number(data?.creditsRemaining))
+          ? Number(data.creditsRemaining)
+          : fallbackPaid,
+        creditsPurchasedTotal: Number.isFinite(Number(data?.creditsPurchasedTotal))
+          ? Number(data.creditsPurchasedTotal)
+          : Number(userCredits?.creditsPurchasedTotal || creditToConsume.paidBefore || 0),
+        freeCreditsUsed: Number.isFinite(Number(data?.freeCreditsUsed))
+          ? Number(data.freeCreditsUsed)
+          : fallbackFreeUsed,
+        creditsUsedTotal: Number.isFinite(Number(data?.creditsUsedTotal))
+          ? Number(data.creditsUsedTotal)
+          : Math.max(0, Number(userCredits?.creditsUsedTotal || 0) + 1),
+        lastCreditTypeConsumed: data?.lastCreditTypeConsumed || creditToConsume.type
+      };
+
+      // Regla corregida: si no había partidas compradas, la partida generada cuenta como gratis.
+      // Esto evita que la interfaz se quede como si siguieran quedando 3 pruebas gratis.
+      if (creditToConsume.type === "free" && normalized.freeCreditsUsed <= creditToConsume.freeUsedBefore) {
+        normalized.freeCreditsUsed = fallbackFreeUsed;
+      }
+
+      return normalized;
+    }
+
+    async function consumeCreditForGame() {
+      // La cuenta principal no consume créditos ni pruebas gratis.
+      if (isAdminUnlimitedAccount()) return { creditType: "unlimited" };
+
+      const creditToConsume = getNextCreditToConsume();
+      if (creditToConsume.type === "none") {
+        const error = new Error("No te quedan partidas disponibles. Compra un pack para poder generar más trivials.");
+        error.code = "functions/resource-exhausted";
+        throw error;
+      }
+
+      const consumeTrivialCredit = httpsCallable(functions, "consumeTrivialCredit");
+      const result = await consumeTrivialCredit({
+        roomCode: roomCode || "",
+        creditType: creditToConsume.type,
+        consumePaidCredit: creditToConsume.type === "paid",
+        consumeFreeTrial: creditToConsume.type === "free",
+        freeTrialLimit: FREE_TRIAL_LIMIT,
+        paidCreditsBefore: creditToConsume.paidBefore,
+        freeCreditsUsedBefore: creditToConsume.freeUsedBefore
+      });
+
+      const normalizedCredits = applyConsumedCreditResult(result.data || {}, creditToConsume);
+      userCredits = normalizedCredits;
+      updateCreditsBox();
+      updateRoomAccessButtons();
+
+      return normalizedCredits;
     }
 
     async function claimHostIfAllowed() {
@@ -2802,19 +2931,10 @@
     }
 
     async function checkAllowedHostAccount(user) {
-      const email = String(user?.email || "").trim().toLowerCase();
-      if (!email) return false;
-
-      // La cuenta administradora siempre puede crear partidas.
-      if (email === ADMIN_EMAIL.toLowerCase()) return true;
-
-      try {
-        const snap = await getDoc(doc(db, AUTHORIZED_HOSTS_COLLECTION, email));
-        return snap.exists() && snap.data()?.enabled !== false;
-      } catch (error) {
-        console.error("No se ha podido comprobar si la cuenta está autorizada:", error);
-        return false;
-      }
+      // Ya no bloqueamos por lista de cuentas autorizadas.
+      // Cualquier cuenta de Google iniciada puede crear partidas usando sus 3 pruebas gratis
+      // o las partidas que haya comprado.
+      return Boolean(user?.uid && user?.email);
     }
 
     function updateHostAuthBox() {
@@ -2826,21 +2946,20 @@
       updateCreditsBox();
 
       if (!currentUser) {
-        status.textContent = "Para crear preguntas, inicia sesión con la cuenta del profesor.";
+        status.textContent = "Inicia sesión con Google para crear partidas, ver tus 3 pruebas gratis o comprar packs.";
         loginBtn.classList.remove("hidden");
         logoutBtn.classList.add("hidden");
         return;
       }
 
-      if (isAllowedHostAccount) {
-        status.textContent = `Sesión autorizada: ${currentUser.email}`;
-        loginBtn.classList.add("hidden");
-        logoutBtn.classList.remove("hidden");
+      if (isAdminUnlimitedAccount()) {
+        status.textContent = `Sesión iniciada: ${currentUser.email}. Cuenta administradora.`;
       } else {
-        status.textContent = `Cuenta no autorizada: ${currentUser.email}. Pide al administrador que la añada desde autorizar_cuentas_gmail.html.`;
-        loginBtn.classList.add("hidden");
-        logoutBtn.classList.remove("hidden");
+        const info = getCreditsInfo();
+        status.textContent = `Sesión iniciada: ${currentUser.email}. Tienes ${info.total} partidas disponibles.`;
       }
+      loginBtn.classList.add("hidden");
+      logoutBtn.classList.remove("hidden");
     }
 
     function updateRoomAccessButtons() {
@@ -2851,12 +2970,14 @@
       const hint = $("studentRoomHint");
       if (!createBtn || !joinBtn || !actions || !joinForm) return;
 
-      const canCreateRoom = Boolean(isAllowedHostAccount);
+      const canCreateRoom = Boolean(currentUser);
+      const isAdminAccount = isAdminUnlimitedAccount();
       const creditsInfo = getCreditsInfo();
-      const hasCredits = isAdminUnlimitedAccount() || creditsInfo.total > 0;
+      const hasCredits = isAdminAccount || creditsInfo.total > 0;
 
-      // Profesor autorizado: solo ve Crear sala nueva.
-      // Alumnos/no autorizados: solo ven campo de código + Entrar en sala.
+      // Cualquier cuenta de Google iniciada puede crear una sala si tiene partidas
+      // compradas o pruebas gratis disponibles. La cuenta principal crea partidas ilimitadas.
+      // Si no ha iniciado sesión, solo ve la entrada para alumnos.
       createBtn.classList.toggle("hidden", !canCreateRoom);
       createBtn.disabled = canCreateRoom && !hasCredits;
       joinBtn.classList.toggle("hidden", canCreateRoom);
@@ -3531,10 +3652,9 @@
         // no se reasigna la copa al siguiente jugador del ranking.
         const finalWinner = getCurrentWinner();
 
-        // Importante: en el profesor lanzamos la fanfarria aquí, justo dentro
-        // del clic en "Ver resultados" y antes del await de Firestore. Si se
-        // espera al onSnapshot, algunos navegadores bloquean el audio porque
-        // ya no lo consideran una acción directa del usuario.
+        // Lanzamos la fanfarria desde la acción del profesor que termina la partida.
+        // Así evitamos que algunos navegadores bloqueen el audio por venir solo
+        // de una actualización remota de Firestore.
         if (finalWinner) {
           playWinnerMusicForHost(finalWinner);
         }
@@ -3709,11 +3829,12 @@
         renderFinalRanking();
 
         if (isHost) {
-          // En la pantalla del profesor no mostramos el overlay individual,
-          // pero NO usamos hideWinnerCelebration(), porque esa función también
-          // para la fanfarria. Solo ocultamos la capa visual.
+          // No usamos hideWinnerCelebration() aquí porque esa función también
+          // apaga la fanfarria. En la pantalla del profesor ocultamos el overlay,
+          // pero dejamos que suene la música ganadora.
           $("winnerOverlay").classList.add("hidden");
           hideLoserEncouragement();
+
           if (winner) {
             playWinnerMusicForHost(winner);
           } else {
@@ -3847,7 +3968,7 @@
         div.innerHTML = `
           <span class="player-main">
             <span class="player-avatar">${escapeHtml(player.avatar || "🙂")}</span>
-            <span>${escapeHtml(player.name)}</span>
+            <span class="player-name">${escapeHtml(player.name)}</span>
           </span>
           <span>⭐</span>
         `;
@@ -3899,7 +4020,7 @@
           <span class="player-main">
             <span class="rank-number">${index + 1}</span>
             <span class="player-avatar">${escapeHtml(player.avatar || "🙂")}</span>
-            <span>${escapeHtml(player.name)}</span>
+            <span class="player-name">${escapeHtml(player.name)}</span>
           </span>
           <span class="score-value" data-score-player-id="${escapeHtml(player.id)}">${currentDisplay}</span>
         `;
@@ -4324,24 +4445,16 @@
     }
 
     function canPlayWinnerMusicHere() {
-      // En alumnos, la fanfarria solo suena en el dispositivo del ganador.
-      // En el profesor, también puede sonar al terminar la partida.
+      // En alumnos, la fanfarria solo debe sonar en el dispositivo del ganador.
       const winner = getStoredWinner();
-      if (!winner?.id) return false;
-      if (isHost) return true;
-      return Boolean(playerId && winner.id === playerId);
+      return Boolean(!isHost && winner?.id && playerId && winner.id === playerId);
     }
 
     function playWinnerMusic({ force = false } = {}) {
       if (!force && !canPlayWinnerMusicHere()) return;
 
-      try {
-        winnerMusic.pause();
-        winnerMusic.currentTime = 0;
-      } catch (_) {}
-
-      return winnerMusic.play().catch((error) => {
-        console.warn("No se ha podido reproducir la fanfarria de ganador:", error);
+      winnerMusic.currentTime = 0;
+      winnerMusic.play().catch(() => {
         // Si el navegador bloquea el audio, la animación seguirá funcionando.
       });
     }
@@ -4352,18 +4465,14 @@
     }
 
     function playWinnerMusicForHost(winner) {
-      if (!isHost || !winner?.id) return;
+      if (!isHost) return;
 
-      // Clave estable para no reiniciar la fanfarria cada vez que Firestore
-      // vuelva a renderizar la pantalla final.
-      const key = `${roomCode || "sala"}_${winner.id}_${room?.winnerScore ?? winner.score ?? 0}`;
+      // Usamos solo el ganador como clave porque la función puede llamarse
+      // primero desde el clic del profesor y después desde el render de Firestore.
+      // Así no se reinicia la fanfarria dos veces en la misma partida.
+      const key = winner?.id || "sin-ganador";
       if (hostWinnerMusicShownFor === key) return;
       hostWinnerMusicShownFor = key;
-
-      // force:true evita el bloqueo lógico de "solo alumno ganador".
-      // Además, cuando se llama desde nextQuestion(), ocurre dentro del clic
-      // del profesor en "Ver resultados", que es lo que mejor respeta las
-      // políticas de audio de los navegadores.
       playWinnerMusic({ force: true });
     }
 
