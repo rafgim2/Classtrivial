@@ -2218,6 +2218,8 @@
     let currentUser = null;
     let isAllowedHostAccount = false;
     let userCredits = null;
+    let userCreditsLoaded = false;
+    let userCreditsError = null;
     let unsubscribeCredits = null;
     let room = null;
     let players = [];
@@ -2521,6 +2523,14 @@
 
       const isAdminAccount = isAdminUnlimitedAccount();
       const creditsInfo = getCreditsInfo();
+      if (!isAdminAccount && creditsInfo.loading) {
+        showNotice("roomNotice", "Espera un momento: todavía estoy comprobando tus partidas disponibles en Firestore.");
+        return;
+      }
+      if (!isAdminAccount && creditsInfo.error) {
+        showNotice("roomNotice", "No se han podido cargar tus partidas disponibles. Revisa la conexión o las reglas de Firestore.");
+        return;
+      }
       if (!isAdminAccount && creditsInfo.total <= 0) {
         showNotice("roomNotice", "No te quedan partidas disponibles. Compra un pack para poder crear una sala nueva.");
         return;
@@ -2709,31 +2719,117 @@
       unsubscribeCredits?.();
       unsubscribeCredits = null;
       userCredits = null;
+      userCreditsLoaded = false;
+      userCreditsError = null;
       updateCreditsBox();
+      updateRoomAccessButtons();
 
-      if (!user?.uid) return;
+      if (!user?.uid) {
+        userCreditsLoaded = true;
+        updateCreditsBox();
+        updateRoomAccessButtons();
+        return;
+      }
 
       const creditsRef = doc(db, CREDITS_COLLECTION, user.uid);
       unsubscribeCredits = onSnapshot(creditsRef, (snap) => {
         userCredits = snap.exists() ? snap.data() : {};
+        userCreditsLoaded = true;
+        userCreditsError = null;
         updateCreditsBox();
         updateRoomAccessButtons();
+        updateHostAuthBox();
+
+        // Si es la primera vez que esta cuenta entra, dejamos creado el documento
+        // en Firestore. Así las partidas gratis ya no dependen de una variable local
+        // que se pierde al cerrar sesión.
+        if (!snap.exists() && !isAdminUnlimitedAccount(user)) {
+          createInitialCreditsDocument(user).catch((error) => {
+            console.error("No se ha podido crear el documento inicial de partidas:", error);
+          });
+        }
       }, (error) => {
         console.error("No se han podido leer las partidas disponibles:", error);
         userCredits = {};
+        userCreditsLoaded = true;
+        userCreditsError = error;
         updateCreditsBox();
+        updateRoomAccessButtons();
+        updateHostAuthBox();
       });
     }
 
+    async function createInitialCreditsDocument(user) {
+      if (!user?.uid || isAdminUnlimitedAccount(user)) return;
+
+      await setDoc(doc(db, CREDITS_COLLECTION, user.uid), {
+        uid: user.uid,
+        email: user.email || "",
+        creditsRemaining: 0,
+        creditsPurchasedTotal: 0,
+        freeCreditsUsed: 0,
+        freeTrialLimit: FREE_TRIAL_LIMIT,
+        creditsUsedTotal: 0,
+        createdAt: serverTimestamp(),
+        updatedAt: serverTimestamp()
+      }, { merge: true });
+    }
+
+    async function persistUserCreditsAfterConsumption(normalizedCredits, creditToConsume) {
+      if (!currentUser?.uid || isAdminUnlimitedAccount()) return;
+      if (!creditToConsume || creditToConsume.type === "none") return;
+
+      const safeCreditsRemaining = Math.max(0, Number(normalizedCredits?.creditsRemaining || 0));
+      const safeFreeCreditsUsed = Math.min(
+        FREE_TRIAL_LIMIT,
+        Math.max(0, Number(normalizedCredits?.freeCreditsUsed || 0))
+      );
+      const safeCreditsUsedTotal = Math.max(0, Number(normalizedCredits?.creditsUsedTotal || 0));
+      const safePurchasedTotal = Math.max(
+        0,
+        Number(normalizedCredits?.creditsPurchasedTotal || userCredits?.creditsPurchasedTotal || 0)
+      );
+
+      await setDoc(doc(db, CREDITS_COLLECTION, currentUser.uid), {
+        uid: currentUser.uid,
+        email: currentUser.email || "",
+        creditsRemaining: safeCreditsRemaining,
+        creditsPurchasedTotal: safePurchasedTotal,
+        freeCreditsUsed: safeFreeCreditsUsed,
+        freeTrialLimit: FREE_TRIAL_LIMIT,
+        creditsUsedTotal: safeCreditsUsedTotal,
+        lastCreditTypeConsumed: normalizedCredits?.lastCreditTypeConsumed || creditToConsume.type,
+        lastRoomCode: roomCode || "",
+        lastConsumedAt: serverTimestamp(),
+        updatedAt: serverTimestamp()
+      }, { merge: true });
+    }
+
     function getCreditsInfo() {
+      const loading = Boolean(currentUser && !isAdminUnlimitedAccount() && !userCreditsLoaded);
+      const error = Boolean(userCreditsError);
+
+      if (loading || error) {
+        return {
+          paid: 0,
+          freeUsed: 0,
+          freeRemaining: 0,
+          total: 0,
+          loading,
+          error
+        };
+      }
+
       const paid = Math.max(0, Number(userCredits?.creditsRemaining || 0));
-      const freeUsed = Math.max(0, Number(userCredits?.freeCreditsUsed || 0));
+      const freeUsed = Math.min(FREE_TRIAL_LIMIT, Math.max(0, Number(userCredits?.freeCreditsUsed || 0)));
       const freeRemaining = Math.max(0, FREE_TRIAL_LIMIT - freeUsed);
       return {
         paid,
         freeUsed,
         freeRemaining,
-        total: paid + freeRemaining
+        total: paid + freeRemaining,
+        loading: false,
+        error: false
       };
     }
 
@@ -2756,6 +2852,19 @@
       if (!shouldShow) return;
 
       const info = getCreditsInfo();
+
+      if (info.loading) {
+        text.textContent = "Cargando partidas...";
+        freeText.textContent = "Comprobando tus partidas en Firestore.";
+        return;
+      }
+
+      if (info.error) {
+        text.textContent = "No se han podido cargar las partidas";
+        freeText.textContent = "Revisa la conexión o las reglas de Firestore antes de crear una sala.";
+        return;
+      }
+
       text.textContent = `${info.total} partidas disponibles`;
 
       if (info.freeRemaining > 0) {
@@ -2871,8 +2980,24 @@
 
       const normalizedCredits = applyConsumedCreditResult(result.data || {}, creditToConsume);
       userCredits = normalizedCredits;
+      userCreditsLoaded = true;
+      userCreditsError = null;
+
+      // Guardado persistente: antes solo se actualizaba la variable local.
+      // Si la Cloud Function no devolvía/actualizaba freeCreditsUsed en Firestore,
+      // al cerrar sesión la cuenta volvía a mostrar 3 partidas gratis.
+      // Lo hacemos sin bloquear la partida: si tus reglas de Firestore solo permiten
+      // escribir desde Cloud Functions, la partida seguirá funcionando y verás el error
+      // en consola para poder ajustar reglas o función.
+      try {
+        await persistUserCreditsAfterConsumption(normalizedCredits, creditToConsume);
+      } catch (error) {
+        console.error("No se ha podido guardar el consumo de partidas en Firestore:", error);
+      }
+
       updateCreditsBox();
       updateRoomAccessButtons();
+      updateHostAuthBox();
 
       return normalizedCredits;
     }
@@ -2963,7 +3088,13 @@
         status.textContent = `Sesión iniciada: ${currentUser.email}. Cuenta administradora.`;
       } else {
         const info = getCreditsInfo();
-        status.textContent = `Sesión iniciada: ${currentUser.email}. Tienes ${info.total} partidas disponibles.`;
+        if (info.loading) {
+          status.textContent = `Sesión iniciada: ${currentUser.email}. Comprobando partidas disponibles...`;
+        } else if (info.error) {
+          status.textContent = `Sesión iniciada: ${currentUser.email}. No se han podido cargar las partidas.`;
+        } else {
+          status.textContent = `Sesión iniciada: ${currentUser.email}. Tienes ${info.total} partidas disponibles.`;
+        }
       }
       loginBtn.classList.add("hidden");
       logoutBtn.classList.remove("hidden");
@@ -2980,7 +3111,8 @@
       const canCreateRoom = Boolean(currentUser);
       const isAdminAccount = isAdminUnlimitedAccount();
       const creditsInfo = getCreditsInfo();
-      const hasCredits = isAdminAccount || creditsInfo.total > 0;
+      const creditsReady = isAdminAccount || (!creditsInfo.loading && !creditsInfo.error);
+      const hasCredits = isAdminAccount || (creditsReady && creditsInfo.total > 0);
 
       // Cualquier cuenta de Google iniciada puede crear una sala si tiene partidas
       // compradas o pruebas gratis disponibles. La cuenta principal crea partidas ilimitadas.
@@ -2993,9 +3125,13 @@
 
       if (hint) {
         hint.textContent = canCreateRoom
-          ? (hasCredits
-            ? "Pulsa Crear sala nueva. La app generará un código automáticamente para tus alumnos."
-            : "No te quedan partidas disponibles. Compra un pack para poder crear una sala nueva.")
+          ? (creditsInfo.loading
+            ? "Comprobando tus partidas disponibles en Firestore..."
+            : creditsInfo.error
+              ? "No se han podido cargar tus partidas. Revisa Firestore o vuelve a iniciar sesión."
+              : hasCredits
+                ? "Pulsa Crear sala nueva. La app generará un código automáticamente para tus alumnos."
+                : "No te quedan partidas disponibles. Compra un pack para poder crear una sala nueva.")
           : "Si eres alumno, escribe el código de sala que te dé tu profesor.";
       }
     }
@@ -3126,6 +3262,14 @@
       }
 
       const creditsInfo = getCreditsInfo();
+      if (!isAdminUnlimitedAccount() && creditsInfo.loading) {
+        alert("Espera un momento: todavía se están comprobando tus partidas disponibles en Firestore.");
+        return;
+      }
+      if (!isAdminUnlimitedAccount() && creditsInfo.error) {
+        alert("No se han podido cargar tus partidas disponibles. Revisa la conexión o las reglas de Firestore.");
+        return;
+      }
       if (!isAdminUnlimitedAccount() && creditsInfo.total <= 0) {
         alert("No te quedan partidas disponibles. Compra un pack para poder generar más trivials.");
         return;
