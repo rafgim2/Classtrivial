@@ -883,6 +883,12 @@
 
     .meta-badge.topic { background: var(--purple); }
 
+    .meta-badge.room {
+      background: linear-gradient(135deg, #0f172a, #334155);
+      color: #facc15;
+      letter-spacing: 1px;
+    }
+
     .meta-badge.timer {
       background: var(--red);
       font-size: 28px;
@@ -2038,6 +2044,7 @@
         <div id="screenGame" class="screen">
           <div class="question-meta">
             <div class="meta-badge" id="questionNumber">Pregunta 1/10</div>
+            <div class="meta-badge room" id="gameRoomBadge">Sala ----</div>
             <div class="meta-badge topic" id="topicBadge">Tema</div>
             <div class="meta-badge timer" id="timerBadge">20</div>
           </div>
@@ -3536,6 +3543,7 @@
 
       const total = questions.length;
       $("questionNumber").textContent = `Pregunta ${index + 1}/${total}`;
+      $("gameRoomBadge").textContent = `Sala ${roomCode || "----"}`;
       $("topicBadge").textContent = getRoomTopicLabel();
       $("questionText").textContent = question.question;
 
@@ -3905,6 +3913,11 @@
       if (setupBadge) {
         setupBadge.textContent = displayCode;
         setupBadge.classList.toggle("hidden", !roomCode);
+      }
+
+      const gameBadge = $("gameRoomBadge");
+      if (gameBadge) {
+        gameBadge.textContent = roomCode ? `Sala ${roomCode}` : "Sala ----";
       }
     }
 
