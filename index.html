@@ -605,12 +605,15 @@
 
 
 
+
+    /* ✅ ALUMNOS: durante la partida el ranking lateral es más ancho
+       para que se puedan leer mejor los nombres completos. */
     body.student-playing-mode .app {
-      width: min(1420px, calc(100% - 28px));
+      width: min(1480px, calc(100% - 28px));
     }
 
     body.student-playing-mode .layout {
-      grid-template-columns: minmax(0, 1fr) minmax(420px, 520px);
+      grid-template-columns: minmax(0, 1fr) minmax(460px, 560px);
       gap: 22px;
     }
 
@@ -619,7 +622,7 @@
     }
 
     body.student-playing-mode #rankingSection h3 {
-      font-size: clamp(32px, 3.2vw, 48px);
+      font-size: clamp(34px, 3.3vw, 52px);
       text-align: center;
       margin: 8px 0 18px;
     }
@@ -629,24 +632,26 @@
     }
 
     body.student-playing-mode #rankingList .player-chip {
-      font-size: clamp(22px, 2.3vw, 34px);
+      font-size: clamp(22px, 2.4vw, 36px);
       padding: 18px 20px;
-      border-radius: 26px;
+      border-radius: 28px;
       border-width: 4px;
     }
 
     body.student-playing-mode #rankingList .rank-number {
-      width: clamp(46px, 3.8vw, 60px);
-      height: clamp(46px, 3.8vw, 60px);
-      border-radius: 18px;
-      font-size: clamp(24px, 2.2vw, 32px);
+      width: clamp(46px, 4vw, 64px);
+      height: clamp(46px, 4vw, 64px);
+      border-radius: 20px;
+      font-size: clamp(24px, 2.3vw, 34px);
+      flex: 0 0 auto;
     }
 
     body.student-playing-mode #rankingList .player-avatar {
-      width: clamp(50px, 4vw, 66px);
-      height: clamp(50px, 4vw, 66px);
+      width: clamp(50px, 4.2vw, 68px);
+      height: clamp(50px, 4.2vw, 68px);
       border-radius: 20px;
-      font-size: clamp(30px, 2.6vw, 42px);
+      font-size: clamp(30px, 2.7vw, 44px);
+      flex: 0 0 auto;
     }
 
     body.student-playing-mode #rankingList .player-name {
@@ -654,6 +659,7 @@
       overflow: visible;
       text-overflow: clip;
       line-height: 1.05;
+      overflow-wrap: anywhere;
     }
 
     @media (max-width: 1100px) {
@@ -661,7 +667,6 @@
         grid-template-columns: 1fr;
       }
     }
-
 
     body.teacher-playing-mode .app {
       width: min(1640px, calc(100% - 28px));
@@ -952,6 +957,8 @@
       font-size: 28px;
     }
 
+
+    /* ✅ ALUMNOS: badge grande y claro con la posición actual en el ranking. */
     .meta-badge.position {
       background: linear-gradient(135deg, #16a34a, #22c55e);
       color: #ffffff;
@@ -959,9 +966,11 @@
       letter-spacing: 0.5px;
       box-shadow:
         0 0 0 5px rgba(34,197,94,0.18),
-        0 10px 22px rgba(22,163,74,0.22);
+        0 10px 22px rgba(22,163,74,0.22),
+        inset 0 0 0 1px rgba(255,255,255,0.25);
     }
 
+    /* ✅ PROFESOR: botón para sacar a un alumno antes de empezar. */
     .kick-player-btn {
       flex: 0 0 auto;
       border: 0;
@@ -2145,7 +2154,7 @@
             <div class="meta-badge" id="questionNumber">Pregunta 1/10</div>
             <div class="meta-badge room" id="gameRoomBadge">Sala ----</div>
             <div class="meta-badge topic" id="topicBadge">Tema</div>
-            <div class="meta-badge position hidden" id="currentPositionBadge">POSICIÓN ACTUAL: —</div>
+            <div class="meta-badge position hidden" id="currentPositionBadge">📍 POSICIÓN ACTUAL: —</div>
             <div class="meta-badge timer" id="timerBadge">20</div>
           </div>
 
@@ -4023,6 +4032,8 @@
         winnerCelebrationShownFor = "";
         loserEncouragementShownFor = "";
 
+        // ✅ Si el profesor borra la ficha del alumno antes de empezar,
+        // el alumno vuelve a la pantalla de nombre y se le obliga a escribirlo de nuevo.
         if (playerId && !isAllowedHostAccount && ["setup", "waiting"].includes(room.status) && notifiedKickForPlayerId !== playerId) {
           notifiedKickForPlayerId = playerId;
           playerName = "";
@@ -4204,11 +4215,9 @@
 
     function getCurrentPlayerPosition() {
       if (!playerId) return null;
-
       const rankedPlayers = getRankedStudentPlayers();
       const index = rankedPlayers.findIndex(player => player.id === playerId);
       if (index < 0) return null;
-
       return {
         position: index + 1,
         total: rankedPlayers.length
@@ -4224,7 +4233,7 @@
 
       if (!positionInfo) {
         badge.classList.add("hidden");
-        badge.textContent = "POSICIÓN ACTUAL: —";
+        badge.textContent = "📍 POSICIÓN ACTUAL: —";
         return;
       }
 
@@ -4492,7 +4501,7 @@
       const hostRankingMode = Boolean(isHost && room && ["playing", "finished"].includes(room.status));
       const teacherPlayingMode = Boolean(isHost && room?.status === "playing");
       const teacherFinalMode = Boolean(isHost && room?.status === "finished");
-      const studentPlayingMode = Boolean(!isHost && room && ["playing", "finished"].includes(room.status));
+      const studentPlayingMode = Boolean(!isHost && room?.status === "playing");
       layout?.classList.toggle("host-ranking-mode", hostRankingMode && !teacherFinalMode);
       layout?.classList.toggle("teacher-playing-layout", teacherPlayingMode);
       document.body.classList.toggle("teacher-playing-mode", teacherPlayingMode);
