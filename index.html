@@ -1979,7 +1979,7 @@
           <div class="form-grid">
             <div>
               <label for="playerName">Tu nombre</label>
-              <input id="playerName" maxlength="22" placeholder="Ejemplo: Lucía" autocomplete="off" />
+              <input id="playerName" maxlength="10" placeholder="Ejemplo: Lucía" autocomplete="off" />
             </div>
             <div>
               <label>Elige tu monigote</label>
@@ -3237,7 +3237,7 @@
         return;
       }
 
-      const name = $("playerName").value.trim();
+      const name = $("playerName").value.trim().slice(0, 10);
       if (!name) {
         showNotice("joinNotice", "Escribe tu nombre antes de entrar 😊");
         return;
@@ -4276,7 +4276,7 @@
             <span class="player-name">${escapeHtml(player.name)}</span>
           </span>
           ${canKickPlayers
-            ? `<button class="player-kick-btn" type="button" data-kick-player-id="${escapeHtml(player.id)}">Sacar</button>`
+            ? `<button class="player-kick-btn" type="button" data-kick-player-id="${escapeHtml(player.id)}">-</button>`
             : `<span>⭐</span>`}
         `;
         box.appendChild(div);
