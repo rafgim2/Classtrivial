@@ -605,6 +605,64 @@
 
 
 
+    body.student-playing-mode .app {
+      width: min(1420px, calc(100% - 28px));
+    }
+
+    body.student-playing-mode .layout {
+      grid-template-columns: minmax(0, 1fr) minmax(420px, 520px);
+      gap: 22px;
+    }
+
+    body.student-playing-mode .side-card {
+      padding: clamp(20px, 2.2vw, 30px);
+    }
+
+    body.student-playing-mode #rankingSection h3 {
+      font-size: clamp(32px, 3.2vw, 48px);
+      text-align: center;
+      margin: 8px 0 18px;
+    }
+
+    body.student-playing-mode #rankingList {
+      gap: 14px;
+    }
+
+    body.student-playing-mode #rankingList .player-chip {
+      font-size: clamp(22px, 2.3vw, 34px);
+      padding: 18px 20px;
+      border-radius: 26px;
+      border-width: 4px;
+    }
+
+    body.student-playing-mode #rankingList .rank-number {
+      width: clamp(46px, 3.8vw, 60px);
+      height: clamp(46px, 3.8vw, 60px);
+      border-radius: 18px;
+      font-size: clamp(24px, 2.2vw, 32px);
+    }
+
+    body.student-playing-mode #rankingList .player-avatar {
+      width: clamp(50px, 4vw, 66px);
+      height: clamp(50px, 4vw, 66px);
+      border-radius: 20px;
+      font-size: clamp(30px, 2.6vw, 42px);
+    }
+
+    body.student-playing-mode #rankingList .player-name {
+      white-space: normal;
+      overflow: visible;
+      text-overflow: clip;
+      line-height: 1.05;
+    }
+
+    @media (max-width: 1100px) {
+      body.student-playing-mode .layout {
+        grid-template-columns: 1fr;
+      }
+    }
+
+
     body.teacher-playing-mode .app {
       width: min(1640px, calc(100% - 28px));
       padding-top: 14px;
@@ -892,6 +950,47 @@
     .meta-badge.timer {
       background: var(--red);
       font-size: 28px;
+    }
+
+    .meta-badge.position {
+      background: linear-gradient(135deg, #16a34a, #22c55e);
+      color: #ffffff;
+      font-size: clamp(22px, 3vw, 34px);
+      letter-spacing: 0.5px;
+      box-shadow:
+        0 0 0 5px rgba(34,197,94,0.18),
+        0 10px 22px rgba(22,163,74,0.22);
+    }
+
+    .kick-player-btn {
+      flex: 0 0 auto;
+      border: 0;
+      border-radius: 16px;
+      padding: 10px 12px;
+      color: white;
+      background: linear-gradient(135deg, #ef4444, #dc2626);
+      box-shadow: 0 6px 0 #991b1b, 0 10px 18px rgba(0,0,0,0.16);
+      font-size: 15px;
+      font-weight: 1000;
+      cursor: pointer;
+      white-space: nowrap;
+      transition: transform 0.08s, filter 0.18s, box-shadow 0.08s;
+    }
+
+    .kick-player-btn:hover {
+      filter: brightness(1.06);
+    }
+
+    .kick-player-btn:active {
+      transform: translateY(5px);
+      box-shadow: 0 1px 0 #991b1b, 0 6px 12px rgba(0,0,0,0.14);
+    }
+
+    .kick-player-btn:disabled {
+      opacity: 0.55;
+      cursor: not-allowed;
+      transform: none;
+      box-shadow: none;
     }
 
     .question-box {
@@ -2046,6 +2145,7 @@
             <div class="meta-badge" id="questionNumber">Pregunta 1/10</div>
             <div class="meta-badge room" id="gameRoomBadge">Sala ----</div>
             <div class="meta-badge topic" id="topicBadge">Tema</div>
+            <div class="meta-badge position hidden" id="currentPositionBadge">POSICIÓN ACTUAL: —</div>
             <div class="meta-badge timer" id="timerBadge">20</div>
           </div>
 
@@ -2231,6 +2331,7 @@
     let winnerCelebrationShownFor = "";
     let loserEncouragementShownFor = "";
     let hostWinnerMusicShownFor = "";
+    let notifiedKickForPlayerId = "";
     const displayedRankingScores = new Map();
     const rankingScoreAnimations = new Map();
     let rankingRenderToken = 0;
@@ -3164,6 +3265,8 @@
       }
 
       playerName = name;
+      notifiedKickForPlayerId = "";
+      hideNotice("joinNotice");
       safeStorageSet("trivial_player_name", playerName);
       safeStorageSet("trivial_player_avatar", selectedAvatar);
 
@@ -3689,6 +3792,7 @@
       $("questionNumber").textContent = `Pregunta ${index + 1}/${total}`;
       $("gameRoomBadge").textContent = `Sala ${roomCode || "----"}`;
       $("topicBadge").textContent = getRoomTopicLabel();
+      updateCurrentPositionBadge();
       $("questionText").textContent = question.question;
 
       const isTeacherObserver = Boolean(isHost || myPlayer?.isTeacher);
@@ -3918,6 +4022,15 @@
         hideLoserEncouragement();
         winnerCelebrationShownFor = "";
         loserEncouragementShownFor = "";
+
+        if (playerId && !isAllowedHostAccount && ["setup", "waiting"].includes(room.status) && notifiedKickForPlayerId !== playerId) {
+          notifiedKickForPlayerId = playerId;
+          playerName = "";
+          $("playerName").value = "";
+          safeStorageRemove("trivial_player_name");
+          showNotice("joinNotice", "El profesor te ha sacado de la sala. Vuelve a entrar con un nombre adecuado.");
+        }
+
         showScreen("join");
         return;
       }
@@ -4079,16 +4192,50 @@
       return players.filter(player => !player.isTeacher);
     }
 
-    function getCurrentWinner() {
-      const studentPlayers = getStudentPlayers();
-      if (!studentPlayers.length) return null;
-      return studentPlayers
+    function getRankedStudentPlayers() {
+      return getStudentPlayers()
         .slice()
         .sort((a, b) => {
           const scoreDiff = (b.score || 0) - (a.score || 0);
           if (scoreDiff !== 0) return scoreDiff;
           return (a.joinedAt?.seconds || 0) - (b.joinedAt?.seconds || 0);
-        })[0];
+        });
+    }
+
+    function getCurrentPlayerPosition() {
+      if (!playerId) return null;
+
+      const rankedPlayers = getRankedStudentPlayers();
+      const index = rankedPlayers.findIndex(player => player.id === playerId);
+      if (index < 0) return null;
+
+      return {
+        position: index + 1,
+        total: rankedPlayers.length
+      };
+    }
+
+    function updateCurrentPositionBadge() {
+      const badge = $("currentPositionBadge");
+      if (!badge) return;
+
+      const isStudentPlaying = Boolean(!isHost && !myPlayer?.isTeacher && room?.status === "playing");
+      const positionInfo = isStudentPlaying ? getCurrentPlayerPosition() : null;
+
+      if (!positionInfo) {
+        badge.classList.add("hidden");
+        badge.textContent = "POSICIÓN ACTUAL: —";
+        return;
+      }
+
+      badge.classList.remove("hidden");
+      badge.textContent = `📍 POSICIÓN ACTUAL: ${positionInfo.position}/${positionInfo.total}`;
+    }
+
+    function getCurrentWinner() {
+      const studentPlayers = getRankedStudentPlayers();
+      if (!studentPlayers.length) return null;
+      return studentPlayers[0];
     }
 
     function getStoredWinner() {
@@ -4119,6 +4266,8 @@
         return;
       }
 
+      const canKickPlayers = Boolean(isHost && room && ["setup", "waiting"].includes(room.status));
+
       studentPlayers.forEach(player => {
         const div = document.createElement("div");
         div.className = "player-chip" + (player.id === playerId ? " me" : "");
@@ -4127,16 +4276,27 @@
             <span class="player-avatar">${escapeHtml(player.avatar || "🙂")}</span>
             <span class="player-name">${escapeHtml(player.name)}</span>
           </span>
-          <span>⭐</span>
+          ${canKickPlayers
+            ? `<button type="button" class="kick-player-btn" data-kick-player-id="${escapeHtml(player.id)}" data-kick-player-name="${escapeHtml(player.name)}">Sacar</button>`
+            : `<span>⭐</span>`}
         `;
         box.appendChild(div);
       });
+
+      if (canKickPlayers) {
+        box.querySelectorAll("[data-kick-player-id]").forEach(button => {
+          button.addEventListener("click", () => {
+            kickPlayerFromRoom(button.dataset.kickPlayerId, button.dataset.kickPlayerName);
+          });
+        });
+      }
     }
 
     function renderRanking() {
-      const studentPlayers = getStudentPlayers();
+      const studentPlayers = getRankedStudentPlayers();
       const box = $("rankingList");
       renderAnimatedRankingList(box, studentPlayers, { emptyText: "Sin puntuaciones", highlightMe: true });
+      updateCurrentPositionBadge();
     }
 
     function renderFinalRanking() {
@@ -4150,8 +4310,24 @@
         return;
       }
 
-      const studentPlayers = getStudentPlayers();
+      const studentPlayers = getRankedStudentPlayers();
       renderAnimatedRankingList(box, studentPlayers, { emptyText: "Sin puntuaciones", highlightMe: false });
+    }
+
+    async function kickPlayerFromRoom(targetPlayerId, targetPlayerName = "") {
+      if (!isHost || !playersRef || !room || !["setup", "waiting"].includes(room.status)) return;
+      if (!targetPlayerId) return;
+
+      const displayName = targetPlayerName || "este alumno";
+      const ok = confirm(`¿Sacar a ${displayName} de la sala para que vuelva a entrar con otro nombre?`);
+      if (!ok) return;
+
+      try {
+        await deleteDoc(doc(playersRef, targetPlayerId));
+      } catch (error) {
+        console.error("Error sacando al alumno de la sala:", error);
+        alert("No se ha podido sacar al alumno. Revisa la conexión e inténtalo otra vez.");
+      }
     }
 
     function renderAnimatedRankingList(box, rankedPlayers, { emptyText = "Sin puntuaciones", highlightMe = true } = {}) {
@@ -4316,12 +4492,15 @@
       const hostRankingMode = Boolean(isHost && room && ["playing", "finished"].includes(room.status));
       const teacherPlayingMode = Boolean(isHost && room?.status === "playing");
       const teacherFinalMode = Boolean(isHost && room?.status === "finished");
+      const studentPlayingMode = Boolean(!isHost && room && ["playing", "finished"].includes(room.status));
       layout?.classList.toggle("host-ranking-mode", hostRankingMode && !teacherFinalMode);
       layout?.classList.toggle("teacher-playing-layout", teacherPlayingMode);
       document.body.classList.toggle("teacher-playing-mode", teacherPlayingMode);
       document.body.classList.toggle("teacher-final-mode", teacherFinalMode);
+      document.body.classList.toggle("student-playing-mode", studentPlayingMode);
 
       if (isHost) {
+        document.body.classList.remove("student-playing-mode");
         const gameStarted = Boolean(room && ["playing", "finished"].includes(room.status));
         rankingSection.classList.toggle("hidden", !gameStarted);
         playersSection.classList.toggle("hidden", gameStarted);
