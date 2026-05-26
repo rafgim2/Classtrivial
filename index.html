@@ -4,7 +4,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Trivial IA para clase · audio del profesor y efectos para alumnos</title>
+  <title>Trivial IA V3 · cambios expulsar ranking posición</title>
 
   <style>
     :root {
@@ -1926,6 +1926,39 @@
       margin-top: 12px;
     }
 
+
+    /* ✅ V3: refuerzo final para que el ranking del alumno no quede estrecho ni recorte nombres. */
+    body.student-playing-mode .app {
+      width: min(1560px, calc(100% - 18px)) !important;
+    }
+
+    body.student-playing-mode .layout {
+      grid-template-columns: minmax(0, 1fr) minmax(520px, 640px) !important;
+    }
+
+    body.student-playing-mode #rankingList .player-chip {
+      gap: 14px !important;
+      font-size: clamp(24px, 2.5vw, 38px) !important;
+    }
+
+    body.student-playing-mode #rankingList .player-main {
+      min-width: 0 !important;
+      overflow: visible !important;
+    }
+
+    body.student-playing-mode #rankingList .player-name {
+      white-space: normal !important;
+      overflow: visible !important;
+      text-overflow: clip !important;
+      overflow-wrap: anywhere !important;
+    }
+
+    @media (max-width: 1100px) {
+      body.student-playing-mode .layout {
+        grid-template-columns: 1fr !important;
+      }
+    }
+
   </style>
 </head>
 
@@ -1980,6 +2013,7 @@
 
         <div id="screenRoom" class="screen active">
           <h1>Trivial IA</h1>
+          <div class="notice" style="background:#dcfce7;border-color:#22c55e;color:#14532d;">✅ VERSIÓN V3 CARGADA: incluye botón <strong>SACAR ALUMNO</strong>, ranking más ancho y <strong>POSICIÓN ACTUAL</strong>.</div>
           <p class="subtitle">Preguntas generadas por IA para competir, aprender y pasarlo bien.</p>
 
           <div class="notice">
@@ -2154,7 +2188,7 @@
             <div class="meta-badge" id="questionNumber">Pregunta 1/10</div>
             <div class="meta-badge room" id="gameRoomBadge">Sala ----</div>
             <div class="meta-badge topic" id="topicBadge">Tema</div>
-            <div class="meta-badge position hidden" id="currentPositionBadge">📍 POSICIÓN ACTUAL: —</div>
+            <div class="meta-badge position hidden" id="currentPositionBadge">📍 POSICIÓN ACTUAL EN EL RANKING: —</div>
             <div class="meta-badge timer" id="timerBadge">20</div>
           </div>
 
@@ -4233,12 +4267,12 @@
 
       if (!positionInfo) {
         badge.classList.add("hidden");
-        badge.textContent = "📍 POSICIÓN ACTUAL: —";
+        badge.textContent = "📍 POSICIÓN ACTUAL EN EL RANKING: —";
         return;
       }
 
       badge.classList.remove("hidden");
-      badge.textContent = `📍 POSICIÓN ACTUAL: ${positionInfo.position}/${positionInfo.total}`;
+      badge.textContent = `📍 POSICIÓN ACTUAL EN EL RANKING: ${positionInfo.position} de ${positionInfo.total}`;
     }
 
     function getCurrentWinner() {
@@ -4286,7 +4320,7 @@
             <span class="player-name">${escapeHtml(player.name)}</span>
           </span>
           ${canKickPlayers
-            ? `<button type="button" class="kick-player-btn" data-kick-player-id="${escapeHtml(player.id)}" data-kick-player-name="${escapeHtml(player.name)}">Sacar</button>`
+            ? `<button type="button" class="kick-player-btn" data-kick-player-id="${escapeHtml(player.id)}" data-kick-player-name="${escapeHtml(player.name)}">🚫 SACAR ALUMNO</button>`
             : `<span>⭐</span>`}
         `;
         box.appendChild(div);
