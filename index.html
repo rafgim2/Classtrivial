@@ -1897,22 +1897,124 @@
       margin-top: 12px;
     }
 
+
+/* Edición navideña de ClassTrivial: decoración, sin cambios de partida. */
+:root {
+  --bg1:#071f20; --bg2:#114d3c; --bg3:#0b302d;
+  --text:#12382d; --muted:#385448; --red:#a2223e; --purple:#70314c;
+  --green:#237553; --yellow:#d7ad60; --blue:#145553; --orange:#b34535;
+  --card:linear-gradient(150deg,#fffdf4,#f8f2df 72%,#e0efe1);
+  --soft-panel:linear-gradient(135deg,#fffdf2,#e3f0e2);
+  --soft-panel-strong:linear-gradient(135deg,#fdf2d9,#e0eee0);
+  --soft-chip:linear-gradient(135deg,#fffdf5,#f7efd9 60%,#e7f2e7);
+  --soft-question:linear-gradient(135deg,#fffdf4,#f5edda 64%,#e4f2e7);
+}
+body {
+  background:radial-gradient(ellipse at 82% 9%,#215d49,transparent 58%),radial-gradient(ellipse at 12% 72%,#24463b,transparent 56%),linear-gradient(145deg,#071d20,#123d32 56%,#091e23);
+  animation:none;
+}
+body::before {
+  mix-blend-mode:normal; opacity:.5;
+  background:radial-gradient(circle,#fff6d8 1px,transparent 1.7px) 2px 6px/53px 53px,radial-gradient(circle,#fff 1.3px,transparent 2.3px) 28px 30px/101px 101px;
+}
+body::after {display:none}
+.school-doodles {opacity:.72}
+.school-doodles span {
+  width:auto;height:auto;background:none;border:0;box-shadow:none;backdrop-filter:none;
+  font-size:clamp(23px,3.8vw,42px);opacity:.66;
+}
+.confetti span {width:6px;height:6px;border-radius:100%;background:#fffaf0!important;opacity:.46}
+.topbar {
+  position:relative; isolation:isolate; overflow:hidden; padding:13px 20px;
+  min-height:72px; border:1px solid #d5ad6573; border-radius:24px;
+  background:repeating-linear-gradient(130deg,#ffffff06 0 2px,transparent 2px 15px),linear-gradient(110deg,#8e1e36,#6c182e 56%,#471d30);
+  box-shadow:0 12px 25px #021d19a3,inset 0 0 0 4px #f6d79414;
+}
+.topbar::after {
+  content:"❄   ✦   ❄   ✦   ❄"; position:absolute; z-index:-1; left:54%; top:50%;
+  transform:translate(-28%,-50%) rotate(-8deg); font-size:clamp(20px,4vw,48px);
+  white-space:nowrap; color:#ffeeb155; pointer-events:none; letter-spacing:.2em;
+}
+.logo {gap:13px; font-size:clamp(21px,4.2vw,41px);color:#fff7e2;line-height:1;text-shadow:0 2px 8px #421825}
+.logo-badge {width:47px;height:47px;border-radius:15px;background:linear-gradient(145deg,#fff6d5,#e9ba62);font-size:clamp(25px,4vw,34px);animation:none;flex:none;transform:rotate(-8deg);box-shadow:0 4px 0 #b78442}
+.logo .holiday-brand {display:block;margin-top:5px;font:800 clamp(9px,1.3vw,12px)/1.2 system-ui,sans-serif;letter-spacing:.18em;color:#ffe1a0;text-transform:uppercase}
+.topbar .pill {position:relative;background:#173c34;color:#fff4d3;border-color:#efd49462;line-height:1.2;box-shadow:none}
+.card,.side-card {border-color:#e5c789;box-shadow:0 14px 36px #0019149e,inset 0 0 0 1px #fff9e7}
+.card::before,.side-card::before {
+  opacity:.72; background:radial-gradient(circle at 98% 0%,#d1e8d8,transparent 21%),
+    radial-gradient(circle at 0% 97%,#ecdcba,transparent 15%),
+    repeating-linear-gradient(135deg,#ead8a54d 0 1px,transparent 1px 14px);
+}
+.card h1,.side-card h3 {color:#143f32}
+.subtitle,.field-hint,.small-note,.copyright-note {color:#385448}
+#screenRoom .holiday-hero {
+  isolation:isolate;position:relative;display:grid;align-content:center; min-height:210px;
+  margin:0 0 24px;padding:clamp(22px,3vw,35px);overflow:hidden;border:2px solid #d7b16b;
+  border-radius:26px;background:radial-gradient(ellipse at 80% 16%,#316d52,transparent 62%),linear-gradient(115deg,#113e35,#1f503f 65%,#153d34);
+  color:#fff9e6; box-shadow:0 12px 24px #12382d35;
+}
+.holiday-hero::before {content:"";position:absolute;inset:0;background:radial-gradient(circle,#fff8d8 1px,transparent 1.75px) 2px 15px/55px 47px;opacity:.34;z-index:-1}
+.holiday-hero .holiday-words {z-index:1;max-width:57%}
+.holiday-hero .holiday-kicker {display:inline-block;margin:0 0 11px;color:#ffdc94;font-size:clamp(10px,1.6vw,13px);line-height:1.2;letter-spacing:.17em;font-weight:900;text-transform:uppercase}
+.holiday-hero h1 {color:#fff7e0;font-family:Georgia,serif;font-size:clamp(39px,5.2vw,70px);letter-spacing:-.043em;font-weight:900;margin:0 0 10px;line-height:.96;text-wrap:balance}
+.holiday-hero .subtitle {color:#f3f5e4;font-size:clamp(14px,1.65vw,20px);line-height:1.3;margin:0}
+.holiday-illustration {position:absolute;z-index:0;bottom:-6px;right:-7px;width:59%;height:100%;pointer-events:none}
+.notice,.credits-box,.custom-question-builder,.final-ranking-section {
+  background:var(--soft-panel);border-color:#d4be86;color:#173f34;
+}
+input,select {border-color:#cddacf;color:#18382d}
+input:focus,select:focus {border-color:#a2223e;box-shadow:0 0 0 4px #ba395134}
+.btn {background:linear-gradient(135deg,#246f4c,#14543c);box-shadow:0 9px 0 #103e30,0 13px 24px #163a3142}
+.btn.secondary,.btn.danger {background:linear-gradient(135deg,#a62542,#811a35);box-shadow:0 9px 0 #5e172b,0 13px 24px #53162842}
+.btn.warning {background:linear-gradient(135deg,#ffe6a5,#edbc68);color:#442710;box-shadow:0 9px 0 #b5803c,0 13px 24px #533e1642}
+.btn:disabled {box-shadow:none}
+.room-code-badge {background:linear-gradient(135deg,#8c203c,#59182f);color:#fff4cb;border-color:#e8c67d}
+.meta-badge,.meta-badge.room {background:#123d32;box-shadow:0 6px 12px #163d2830}
+.meta-badge.room {color:#ffe0a2}
+.meta-badge.topic {background:#71304b}
+.meta-badge.timer {background:#9e213b}
+.meta-badge.position {background:linear-gradient(135deg,#ffebb2,#efc475);color:#3f2b1d}
+.question-box {background:var(--soft-question);border-color:#fcf7e5;box-shadow:inset 0 0 0 2px #c9ab688d,0 10px 24px #18352d26}
+.question-box::before {content:"❄";color:#43806e;opacity:.2;pointer-events:none}
+.question-box::after {content:"✧  ✦  ✧";bottom:5px;color:#a87d45;opacity:.37;pointer-events:none}
+.question-text {position:relative;z-index:1;color:#12382e}
+.answer:nth-child(1) {background:linear-gradient(125deg,#aa2943,#7c1d34)}
+.answer:nth-child(2) {background:linear-gradient(125deg,#226c4c,#14533e)}
+.answer:nth-child(3) {background:linear-gradient(125deg,#926019,#70470c)}
+.answer:nth-child(4) {background:linear-gradient(125deg,#256067,#16444e)}
+.answer.disabled:not(.correct):not(.wrong) {opacity:.78}
+.answer.correct {opacity:1;outline-color:#a5e8bd}
+.answer.wrong {opacity:1;outline-color:#f5a2a3}
+.feedback.info {background:#f8efd9;border-color:#dec491;color:#3e3728}
+.winner-card,.loser-card {background:linear-gradient(145deg,#165541,#0c2e28);border-color:#e1b965}
+.winner-title,.winner-subtitle,.loser-title,.loser-message {color:#fff5da}
+.winner-player-name,.loser-winner-line {color:#211b16;background:linear-gradient(135deg,#ffedbb,#eabe72)}
+.winner-card::before,.loser-card::before {content:"🎁";color:#ffd579}
+.winner-card::after,.loser-card::after {content:"❄";color:#fff5da}
+:focus-visible {outline:3px solid #ba3651;outline-offset:3px}
+@media (max-width:900px) {
+  .topbar {align-items:center;flex-direction:row;flex-wrap:wrap;gap:12px}
+  .topbar::after {left:72%}
+}
+@media (max-width:520px) {
+  .topbar {padding:10px 13px;margin-bottom:15px;border-radius:19px}
+  .topbar .pill {font-size:12px;padding:6px 9px}
+  .logo-badge {width:36px;height:36px;border-radius:12px}
+  .logo {gap:9px}
+  #screenRoom .holiday-hero {min-height:218px;padding:17px 15px 91px;border-radius:19px;text-align:left}
+  .holiday-hero .holiday-words {max-width:100%}
+  .holiday-hero h1 {font-size:clamp(36px,10vw,50px)}
+  .holiday-illustration {width:77%;height:109px;bottom:-4px;right:-3px}
+}
+@media (prefers-reduced-motion:reduce) {.school-doodles span,.confetti span {animation:none!important}}
   </style>
 </head>
 
 <body>
   <div class="confetti" id="confetti"></div>
   <div class="school-doodles" aria-hidden="true">
-    <span>✏️</span>
-    <span>📚</span>
-    <span>🔢</span>
-    <span>🌍</span>
-    <span>🎲</span>
-    <span>🧪</span>
-    <span>⭐</span>
-    <span>🎵</span>
-    <span>📐</span>
-    <span>💡</span>
+    <span>❄</span><span>🎁</span><span>🍬</span><span>🎄</span><span>❄</span>
+    <span>✦</span><span>🎁</span><span>🍪</span><span>❄</span><span>✦</span>
   </div>
 
   <div class="winner-overlay hidden" id="winnerOverlay">
@@ -1940,8 +2042,8 @@
   <main class="app">
     <header class="topbar">
       <div class="logo">
-        <div class="logo-badge">🧠</div>
-        <div>CLASS TRIVIAL</div>
+        <div class="logo-badge" aria-hidden="true">🎄</div>
+        <div>CLASS TRIVIAL<small class="holiday-brand">Edición navideña</small></div>
       </div>
       <div class="pill" id="roomStatus">Conectando...</div>
     </header>
@@ -1950,8 +2052,62 @@
       <section class="card">
 
         <div id="screenRoom" class="screen active">
-          <h1>Trivial IA</h1>
-          <p class="subtitle">Preguntas generadas por IA para competir, aprender y pasarlo bien.</p>
+          <div class="holiday-hero"><div class="holiday-words"><span class="holiday-kicker">❄ Especial de Navidad</span><h1>Trivial de Navidad</h1><p class="subtitle">Preguntas de cualquier tema, con un toque navideño.</p></div>
+<svg class="holiday-illustration" aria-hidden="true" focusable="false" viewBox="0 0 400 240" preserveAspectRatio="xMaxYMax meet">
+ <defs>
+  <linearGradient id="ctXmasTree" x2="1" y2="1"><stop stop-color="#4f9d6c"/><stop offset="1" stop-color="#1b5746"/></linearGradient>
+  <linearGradient id="ctXmasCoat" x2=".95" y2="1"><stop stop-color="#f16b5d"/><stop offset=".46" stop-color="#d13e4e"/><stop offset="1" stop-color="#9f213a"/></linearGradient>
+  <linearGradient id="ctXmasSnow" x2=".15" y2="1"><stop stop-color="#fff5dd"/><stop offset="1" stop-color="#a8d1c7"/></linearGradient>
+ </defs>
+ <!-- Snow and northern lights -->
+ <path d="M37 139Q131 51 238 98T425 42M56 147Q147 73 227 113T411 72" fill="none" stroke="#abd3a4" stroke-width="2" opacity=".23"/>
+ <g fill="#fff2cd"><circle cx="87" cy="72" r="3"/><circle cx="112" cy="108" r="2"/><circle cx="221" cy="42" r="3"/><circle cx="259" cy="61" r="2"/><circle cx="363" cy="65" r="3"/><circle cx="383" cy="36" r="2"/><circle cx="320" cy="109" r="2"/><circle cx="49" cy="120" r="3"/><circle cx="287" cy="44" r="2"/><path d="M64 89l3 7 7 3-7 3-3 7-3-7-7-3 7-3zm269-60 2 6 6 2-6 2-2 6-2-6-6-2 6-2zm28 89 2 5 5 2-5 2-2 5-2-5-5-2 5-2z"/></g>
+ <path d="M0 237c43-10 73-43 133-40 44 2 65 15 98 6 44-12 99-15 169 8v29H0z" fill="#b9dac9" opacity=".8"/>
+ <path d="M23 240c70-12 94-24 145-22 62 3 100 8 144-8 26-9 58-7 88 1v29z" fill="url(#ctXmasSnow)"/>
+ <!-- Fir with baubles -->
+ <path d="M280 184h15v39h-15z" fill="#71462f"/>
+ <path d="M288 52c-9 26-18 37-30 47l16-2c-12 22-24 32-37 43l22-3c-19 27-27 31-47 46 37 10 112 10 148 0-19-13-32-24-45-46l18 2c-15-13-27-24-37-43l14 3c-9-9-16-19-22-47z" fill="url(#ctXmasTree)" stroke="#164e3d" stroke-width="2"/>
+ <path d="M257 124c23 13 39 13 62 2m-81 41c38 17 70 17 103 2" fill="none" stroke="#ffdf91" stroke-width="3" stroke-linecap="round"/>
+ <path d="m288 35 4 9 10 1-7 7 1 11-8-5-9 5 2-10-8-8 11-1z" fill="#ffdb83" stroke="#fff1bc" stroke-width="1.5"/>
+ <g fill="#ee7b73"><circle cx="280" cy="111" r="6"/><circle cx="263" cy="155" r="6"/><circle cx="311" cy="153" r="7"/></g>
+ <g fill="#ffdc8c"><circle cx="296" cy="143" r="5"/><circle cx="280" cy="173" r="6"/><circle cx="326" cy="171" r="5"/></g>
+ <g fill="#fff4e3"><circle cx="296" cy="97" r="4"/><circle cx="305" cy="120" r="3"/><circle cx="244" cy="173" r="3"/></g>
+ <!-- Papá Noel: boots, coat, mitten, bag -->
+ <ellipse cx="187" cy="222" rx="60" ry="7" fill="#214d41" opacity=".23"/>
+ <path d="M151 201v15q-16 0-16 8h35v-23zm58 0v15q16 0 16 8h-35v-23z" fill="#17312e"/>
+ <path d="M204 132c24-13 57-1 48 19-4 9-17 32-47 29z" fill="#b67446" stroke="#925332" stroke-width="2"/>
+ <path d="M164 131q-26 5-32 31l-9-18-14 8q18 48 39 20z" fill="url(#ctXmasCoat)"/>
+ <path d="M104 146c-5-8-1-15 5-15l6 8 4-2c5 1 6 10 4 14l-11 6z" fill="#f37164"/>
+ <path d="M107 154l16-8 4 8-15 9z" fill="#fff1d7"/>
+ <path d="M157 128q20-12 41 0c17 10 23 43 23 68q-37 20-76 0 0-54 12-68z" fill="url(#ctXmasCoat)"/>
+ <path d="M145 194q40 15 76 0v7q-36 17-76 0zm35-57h9v60h-9z" fill="#fff2d6"/>
+ <path d="M147 185q36 10 72 0v9q-37 12-72 0z" fill="#223331"/>
+ <rect x="177" y="185" width="17" height="13" rx="2" fill="#f9ca71"/><rect x="181" y="188" width="9" height="6" rx="1" fill="#302d26"/>
+ <path d="M215 133q14 15 10 29l-10 13-9-8 7-12-9-15z" fill="#be3043"/><path d="M212 167q10-2 10 7-5 10-13 5l-4-7z" fill="#f47669"/>
+ <!-- Face and hat -->
+ <path d="M151 96q17-20 54-1l6 29q-2 17-26 32-24-5-34-31z" fill="url(#ctXmasSnow)"/>
+ <ellipse cx="181" cy="109" rx="24" ry="19" fill="#f5ba95"/>
+ <ellipse cx="165" cy="114" rx="5" ry="4" fill="#ed917e"/><ellipse cx="198" cy="114" rx="5" ry="4" fill="#ed917e"/>
+ <g fill="#302e2d"><circle cx="172" cy="107" r="2.1"/><circle cx="190" cy="107" r="2.1"/></g>
+ <path d="M155 125q13-12 26-5 13-7 26 5-8 7-25 5-17 2-27-5z" fill="#fff7e6"/>
+ <path d="M178 135q5 5 11 0" fill="none" stroke="#a9574c" stroke-width="2" stroke-linecap="round"/>
+ <ellipse cx="182" cy="116" rx="5.6" ry="4.3" fill="#ea9180"/>
+ <path d="M150 98q0-26 15-35 22-16 49 19l-15 2q-9-8-10 9z" fill="url(#ctXmasCoat)"/>
+ <path d="M148 95q24-9 52-4l4 8q-28-3-55 6z" fill="#fff1db"/>
+ <circle cx="213" cy="83" r="8" fill="#fff1db"/>
+ <!-- Gift boxes and a striped candy cane -->
+ <g transform="translate(249 190)">
+  <rect x="0" y="9" width="35" height="27" rx="3" fill="#ae3450"/><rect x="-2" y="6" width="39" height="8" rx="2" fill="#d96465"/>
+  <path d="M18 7v29m-1-29c-13 0-14-12-6-10 4 .5 6 5 7 10 2-5 6-11 10-8 4 4-3 8-11 8z" fill="none" stroke="#ffda94" stroke-width="3"/>
+ </g>
+ <g transform="translate(297 203)">
+  <rect x="0" y="8" width="34" height="24" rx="3" fill="#bd873f"/><rect x="-2" y="5" width="38" height="8" rx="2" fill="#f3cb78"/>
+  <path d="M16 5v27m0-27q-11-3-8-8 4-3 8 8 6-11 11-7 3 4-11 7z" fill="none" stroke="#a93648" stroke-width="3"/>
+ </g>
+ <path d="M352 224l16-32q6-13 14-9 8 4 5 12" fill="none" stroke="#fff5dd" stroke-width="9" stroke-linecap="round"/>
+ <path d="M352 224l16-32q6-13 14-9 8 4 5 12" fill="none" stroke="#c54856" stroke-width="9" stroke-dasharray="4 7"/>
+</svg>
+</div>
 
           <div class="notice">
             👩‍🏫 <strong>Profesor:</strong> inicia sesión con Google y pulsa <strong>Crear sala nueva</strong>. Tendrás 3 pruebas gratis y podrás comprar más partidas cuando quieras.<br>
