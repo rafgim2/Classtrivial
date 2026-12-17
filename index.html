@@ -2217,7 +2217,7 @@
     const QUESTION_SPEECH_LANG = "es-ES";
     const QUESTION_SPEECH_FALLBACK_MS = 30000;
     const FINISHED_CLEANUP_DELAY_MS = 30000;
-    const AUTO_NEXT_DELAY_MS = 1500;
+    const ANSWER_REVEAL_MS = 2000;
     const ADMIN_EMAIL = "rafgim36@gmail.com";
     const AUTHORIZED_HOSTS_COLLECTION = "trivialAuthorizedHosts";
     const CREDITS_COLLECTION = "trivialUserCredits";
@@ -2308,6 +2308,10 @@
     let timerInterval = null;
     let autoAdvanceTimeout = null;
     let autoAdvanceQuestionKey = "";
+    let questionTransition = null;
+    let pendingAnswer = null;
+    let lastAnswerSoundKey = "";
+    let answerAudioContext = null;
     let cleanupScheduled = false;
     let winnerCelebrationShownFor = "";
     let loserEncouragementShownFor = "";
@@ -2408,7 +2412,7 @@
     $("joinBtn").addEventListener("click", joinGame);
     $("saveSetupBtn").addEventListener("click", saveSetup);
     $("startGameBtn").addEventListener("click", startGame);
-    $("nextQuestionBtn").addEventListener("click", nextQuestion);
+    $("nextQuestionBtn").addEventListener("click", revealAnswerIfReady);
     $("resetGameBtn").addEventListener("click", resetGame);
     $("cancelGameBtn").addEventListener("click", cancelGame);
     $("teacherLoginBtn").addEventListener("click", teacherLogin);
@@ -2710,6 +2714,7 @@
         isHost = Boolean(playerId && room.hostId === playerId && isAllowedHostAccount);
         updateRoomStatus();
         renderByStatus();
+        renderRanking();
         updateHostAuthBox();
         claimHostIfAllowed();
         maybeAutoAdvanceQuestion();
@@ -3402,6 +3407,8 @@
           status: "playing",
           questions,
           currentQuestion: 0,
+          questionRevealKey: "",
+          questionRevealedAt: null,
           questionReading: questionVoiceEnabled,
           questionReadKey: questionVoiceEnabled ? makeQuestionReadKey(generationId, 0) : "",
           questionStartedAt: questionVoiceEnabled ? null : serverTimestamp(),
@@ -3784,7 +3791,11 @@
       handleQuestionSpeechForThisDevice(question, index);
       const myAnswers = myPlayer?.answers || {};
       const answerKey = String(index);
-      const alreadyAnswered = Boolean(myAnswers[answerKey]);
+      const answer = myAnswers[answerKey];
+      const alreadyAnswered = Boolean(answer);
+      const revealed = isAnswerRevealed();
+      const awaitingSave = pendingAnswer?.key === getRoundKey();
+      const timeExpired = getElapsedSeconds() >= QUESTION_SECONDS;
 
       const feedback = $("feedbackBox");
       feedback.className = "feedback";
@@ -3798,86 +3809,158 @@
         btn.className = "answer";
         btn.innerHTML = `<span>${letter(optionIndex)}.</span> ${escapeHtml(option)}`;
 
-        if (isTeacherObserver) {
-          // Pantalla del profesor: las respuestas se ven normales, sin sombreado
-          // ni pista visual de cuál es correcta, pero no se pueden pulsar.
-          btn.classList.add("teacher-view");
-          btn.setAttribute("aria-disabled", "true");
-          btn.setAttribute("tabindex", "-1");
-        } else if (questionLocked) {
-          btn.classList.add("disabled");
+        if (isTeacherObserver || questionLocked || alreadyAnswered || awaitingSave || timeExpired || revealed) {
+          btn.classList.add(isTeacherObserver ? "teacher-view" : "disabled");
           btn.disabled = true;
           btn.setAttribute("aria-disabled", "true");
-          btn.setAttribute("title", "Espera a que termine la lectura de la pregunta");
+          if (questionLocked && !revealed) {
+            btn.setAttribute("title", "Espera a que termine la lectura de la pregunta");
+          }
         } else {
           btn.onclick = () => answerQuestion(optionIndex);
         }
 
-        if (!isTeacherObserver && alreadyAnswered) {
-          btn.classList.add("disabled");
+        if (revealed) {
           if (optionIndex === question.correctIndex) btn.classList.add("correct");
-          if (myAnswers[answerKey].selectedIndex === optionIndex && !myAnswers[answerKey].correct) btn.classList.add("wrong");
+          if (answer?.selectedIndex === optionIndex && !answer.correct) btn.classList.add("wrong");
         }
 
         answersBox.appendChild(btn);
       });
 
-      if (!isTeacherObserver && questionLocked && !alreadyAnswered) {
+      if (revealed) {
+        feedback.classList.add("show", answer ? (answer.correct ? "good" : "bad") : "info");
+        const solution = question.options[question.correctIndex];
+        feedback.textContent = answer?.correct
+          ? `¡Correcto! +${answer.points} puntos 🎉 · Respuesta: ${solution}`
+          : `Respuesta correcta: ${solution}`;
+        const key = getRoundKey();
+        if (!isTeacherObserver && answer && lastAnswerSoundKey !== key) {
+          lastAnswerSoundKey = key;
+          playAnswerSound(answer.correct);
+        }
+      } else if (!isTeacherObserver && (alreadyAnswered || awaitingSave)) {
         feedback.classList.add("show", "info");
-        feedback.textContent = "⏳ Espera un momento. Podrás responder cuando termine la lectura en voz alta.";
+        feedback.textContent = awaitingSave && !alreadyAnswered
+          ? "Guardando tu respuesta…"
+          : "Respuesta guardada. Esperando a los demás…";
+      } else if (!isTeacherObserver && (questionLocked || timeExpired)) {
+        feedback.classList.add("show", "info");
+        feedback.textContent = questionLocked
+          ? "⏳ Espera a que termine la lectura de la pregunta."
+          : "⏳ Se acabó el tiempo. Esperando la solución…";
       }
 
-      if (!isTeacherObserver && alreadyAnswered) {
-        const answer = myAnswers[answerKey];
-        feedback.classList.add("show", answer.correct ? "good" : "bad");
-        feedback.textContent = answer.correct
-          ? `¡Correcto! +${answer.points} puntos 🎉`
-          : `Casi... La correcta era: ${question.options[question.correctIndex]}`;
-      }
-
-      $("nextQuestionBtn").classList.toggle("hidden", !isHost);
-      $("nextQuestionBtn").disabled = Boolean(isHost && questionLocked);
-      $("nextQuestionBtn").textContent = questionLocked
-        ? "Leyendo pregunta... 🔊"
-        : (index >= total - 1 ? "Ver resultados 🏆" : "Siguiente pregunta ➡️");
+      updateNextQuestionButton();
 
       startTimer();
     }
 
-    async function answerQuestion(selectedIndex) {
-      if (!playerId || !myPlayer || room.status !== "playing") return;
-      if (isHost || myPlayer.isTeacher) return;
+    function getRoundKey() {
+      if (!room || room.status !== "playing") return "";
+      return `${roomCode}:${room.generationId || "game"}:${room.currentQuestion || 0}`;
+    }
 
-      if (isQuestionLockedForAnswering()) return;
+    function isAnswerRevealed() {
+      const key = getRoundKey();
+      return Boolean(key && room.questionRevealKey === key);
+    }
+
+    function isReadyToReveal() {
+      if (!getRoundKey() || room.questionReading === true) return false;
+      const students = getStudentPlayers();
+      const answerKey = String(room.currentQuestion || 0);
+      return getElapsedSeconds() >= QUESTION_SECONDS ||
+        (students.length > 0 && students.every(player => Boolean(player.answers?.[answerKey])));
+    }
+
+    function updateNextQuestionButton() {
+      const btn = $("nextQuestionBtn");
+      btn.classList.toggle("hidden", !isHost);
+      btn.disabled = !isHost || isAnswerRevealed() || !isReadyToReveal();
+      btn.textContent = isAnswerRevealed() ? "Mostrando la respuesta…"
+        : room?.questionReading ? "Leyendo pregunta... 🔊"
+        : isReadyToReveal() ? "Mostrar la respuesta"
+        : "Esperando respuestas…";
+    }
+
+    async function answerQuestion(selectedIndex) {
+      if (!playerId || !myPlayer || room?.status !== "playing") return;
+      if (isHost || myPlayer.isTeacher || isAnswerRevealed()) return;
+      if (isQuestionLockedForAnswering() || !room.questionStartedAt?.toMillis || getElapsedSeconds() >= QUESTION_SECONDS) return;
 
       const index = room.currentQuestion || 0;
       const question = room.questions[index];
       const answerKey = String(index);
-      const alreadyAnswered = Boolean(myPlayer.answers?.[answerKey]);
-      if (alreadyAnswered) return;
+      const key = getRoundKey();
+      if (myPlayer.answers?.[answerKey] || pendingAnswer?.key === key) return;
 
       const correct = selectedIndex === question.correctIndex;
       const seconds = getElapsedSeconds();
       const points = correct ? calculatePoints(seconds) : 0;
+      const attempt = { key };
+      pendingAnswer = attempt;
+      prepareAnswerAudio();
+      renderGame();
 
-      playAnswerSound(correct);
+      try {
+        await updateDoc(doc(playersRef, playerId), {
+          [`answers.${answerKey}`]: {
+            selectedIndex,
+            correct,
+            points,
+            seconds,
+            answeredAt: Timestamp.now()
+          },
+          score: increment(points),
+          lastSeen: serverTimestamp()
+        });
+      } catch (error) {
+        console.error("No se pudo guardar la respuesta:", error);
+        if (pendingAnswer === attempt) pendingAnswer = null;
+        if (getRoundKey() === key) {
+          renderGame();
+          if (!isAnswerRevealed()) {
+            $("feedbackBox").className = "feedback show info";
+            $("feedbackBox").textContent = "No se pudo guardar. Vuelve a intentarlo si aún queda tiempo.";
+          }
+        }
+      }
+    }
 
-      await updateDoc(doc(playersRef, playerId), {
-        [`answers.${answerKey}`]: {
-          selectedIndex,
-          correct,
-          points,
-          seconds,
-          answeredAt: Timestamp.now()
-        },
-        score: increment(points),
-        lastSeen: serverTimestamp()
-      });
+    async function revealAnswerIfReady() {
+      const key = getRoundKey();
+      if (!isHost || !key || isAnswerRevealed() || !isReadyToReveal() || questionTransition === key) return;
+      questionTransition = key;
+      try {
+        await updateDoc(roomRef, {
+          questionRevealKey: key,
+          questionRevealedAt: serverTimestamp(),
+          updatedAt: serverTimestamp()
+        });
+      } catch (error) {
+        console.error("No se pudo mostrar la respuesta:", error);
+      } finally {
+        if (questionTransition === key) questionTransition = null;
+        if (getRoundKey() === key && isAnswerRevealed()) maybeAutoAdvanceQuestion();
+      }
     }
 
     async function nextQuestion() {
-      if (!isHost || room.status !== "playing") return;
+      if (!isHost || !isAnswerRevealed()) return;
+      const key = getRoundKey();
+      if (questionTransition === key) return;
+      questionTransition = key;
+      try {
+        await advanceClosedQuestion();
+      } catch (error) {
+        console.error("No se pudo avanzar a la siguiente pregunta:", error);
+      } finally {
+        if (questionTransition === key) questionTransition = null;
+      }
+    }
 
+    async function advanceClosedQuestion() {
       clearAutoAdvance();
       cancelQuestionSpeech();
 
@@ -3914,6 +3997,8 @@
         const questionVoiceEnabled = room.questionVoiceEnabled === true;
         await updateDoc(roomRef, {
           currentQuestion: next,
+          questionRevealKey: "",
+          questionRevealedAt: null,
           questionReading: questionVoiceEnabled,
           questionReadKey: questionVoiceEnabled ? makeQuestionReadKey(room.generationId || "game", next) : "",
           questionStartedAt: questionVoiceEnabled ? null : serverTimestamp(),
@@ -3923,33 +4008,24 @@
     }
 
     function maybeAutoAdvanceQuestion() {
-      if (!isHost || !room || room.status !== "playing") return;
-
-      const index = room.currentQuestion || 0;
-      const questions = room.questions || [];
-      const studentPlayers = getStudentPlayers();
-      if (!questions[index] || studentPlayers.length === 0) return;
-
-      const answerKey = String(index);
-      const allAnswered = studentPlayers.every(player => Boolean(player.answers?.[answerKey]));
-      const timeExpired = getElapsedSeconds() >= QUESTION_SECONDS;
-      const currentKey = `${room.generationId || "game"}_${index}`;
-
-      // El host pasa automáticamente a la siguiente pregunta si:
-      // 1) todos han respondido, o
-      // 2) el temporizador llega a cero.
-      if (!allAnswered && !timeExpired) {
-        if (autoAdvanceQuestionKey === currentKey) clearAutoAdvance();
+      const key = getRoundKey();
+      if (!isHost || !key) return;
+      if (!isAnswerRevealed()) {
+        if (isReadyToReveal()) void revealAnswerIfReady();
         return;
       }
 
-      if (autoAdvanceQuestionKey === currentKey && autoAdvanceTimeout) return;
-
-      autoAdvanceQuestionKey = currentKey;
+      const revealedAt = room.questionRevealedAt?.toMillis?.();
+      if (!Number.isFinite(revealedAt) || questionTransition === key) return;
+      if (autoAdvanceQuestionKey === key && autoAdvanceTimeout) return;
+      clearAutoAdvance();
+      autoAdvanceQuestionKey = key;
+      // Da dos segundos completos desde la confirmación de Firestore al anfitrión.
+      const delay = ANSWER_REVEAL_MS;
       autoAdvanceTimeout = setTimeout(() => {
         autoAdvanceTimeout = null;
-        nextQuestion();
-      }, AUTO_NEXT_DELAY_MS);
+        if (getRoundKey() === key) void nextQuestion();
+      }, delay);
     }
 
     function clearAutoAdvance() {
@@ -4179,6 +4255,12 @@
     function getRankedStudentPlayers() {
       return getStudentPlayers()
         .slice()
+        .map(player => {
+          // Una subida de puntos o un cambio de puesto también delatan el acierto.
+          if (room?.status !== "playing" || isAnswerRevealed()) return player;
+          const answer = player.answers?.[String(room.currentQuestion || 0)];
+          return { ...player, score: (player.score || 0) - (answer?.points || 0) };
+        })
         .sort((a, b) => {
           const scoreDiff = (b.score || 0) - (a.score || 0);
           if (scoreDiff !== 0) return scoreDiff;
@@ -4354,7 +4436,7 @@
     }
 
     function getCurrentQuestionAnswerClass(player) {
-      if (!room || room.status !== "playing") return "";
+      if (!isAnswerRevealed()) return "";
       const answerKey = String(room.currentQuestion || 0);
       const answer = player?.answers?.[answerKey];
       if (!answer) return "";
@@ -4511,6 +4593,12 @@
     }
 
     function tickTimer() {
+      if (room?.status !== "playing") return;
+      if (isAnswerRevealed()) {
+        $("timerBadge").textContent = "✓";
+        maybeAutoAdvanceQuestion();
+        return;
+      }
       if (isQuestionLockedForAnswering()) {
         $("timerBadge").textContent = "🔊";
         return;
@@ -4518,9 +4606,11 @@
 
       const elapsed = getElapsedSeconds();
       const remaining = Math.max(0, Math.ceil(QUESTION_SECONDS - elapsed));
+      const wasExpired = $("timerBadge").textContent === "0";
       $("timerBadge").textContent = String(remaining);
 
       if (remaining <= 0) {
+        if (!wasExpired) renderGame();
         maybeAutoAdvanceQuestion();
       }
     }
@@ -4825,14 +4915,20 @@
       $("loserOverlay").classList.add("hidden");
     }
 
-    function playAnswerSound(correct) {
-      // Efectos de acierto/error: solo en alumnos cuando responden.
-      if (isHost || myPlayer?.isTeacher) return;
-
+    function prepareAnswerAudio() {
       try {
         const AudioContext = window.AudioContext || window.webkitAudioContext;
-        const ctx = new AudioContext();
+        if (!answerAudioContext && AudioContext) answerAudioContext = new AudioContext();
+        if (answerAudioContext?.state === "suspended") void answerAudioContext.resume().catch(() => {});
+      } catch {}
+    }
 
+    function playAnswerSound(correct) {
+      // El sonido también puede dar pistas, así que se reproduce al revelar.
+      const ctx = answerAudioContext;
+      if (!ctx || ctx.state !== "running" || isHost || myPlayer?.isTeacher) return;
+
+      try {
         const master = ctx.createGain();
         master.gain.value = 0.32;
 
@@ -4863,7 +4959,10 @@
           playNoise(ctx, master, 0.00, 0.18, 0.16, "lowpass");
         }
 
-        setTimeout(() => ctx.close(), 1400);
+        setTimeout(() => {
+          master.disconnect();
+          compressor.disconnect();
+        }, 1400);
       } catch (error) {
         // Si Web Audio no está disponible, simplemente no suena.
       }
