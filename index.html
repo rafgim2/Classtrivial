@@ -1837,6 +1837,22 @@
       line-height: 1;
     }
 
+    .player-thinking {
+      display: inline-grid;
+      flex: 0 0 auto;
+      place-items: center;
+      min-width: 1.45em;
+      min-height: 1.45em;
+      padding: 0 .16em;
+      border-radius: 50%;
+      background: #fef3c7;
+      border: 1px solid #b45309;
+      color: #78350f;
+      font-size: .75em;
+      font-weight: 900;
+      line-height: 1;
+    }
+
     #rankingList .score-value,
     .final-ranking-list .score-value {
       padding-left: 0.35em;
@@ -2373,7 +2389,7 @@ input:focus,select:focus {border-color:#a2223e;box-shadow:0 0 0 4px #ba395134}
     const QUESTION_SPEECH_LANG = "es-ES";
     const QUESTION_SPEECH_FALLBACK_MS = 30000;
     const FINISHED_CLEANUP_DELAY_MS = 30000;
-    const ANSWER_REVEAL_MS = 2000;
+    const ANSWER_REVEAL_MS = 4000;
     const ADMIN_EMAIL = "rafgim36@gmail.com";
     const AUTHORIZED_HOSTS_COLLECTION = "trivialAuthorizedHosts";
     const CREDITS_COLLECTION = "trivialUserCredits";
@@ -4176,7 +4192,7 @@ input:focus,select:focus {border-color:#a2223e;box-shadow:0 0 0 4px #ba395134}
       if (autoAdvanceQuestionKey === key && autoAdvanceTimeout) return;
       clearAutoAdvance();
       autoAdvanceQuestionKey = key;
-      // Da dos segundos completos desde la confirmación de Firestore al anfitrión.
+      // Da cuatro segundos completos desde la confirmación de Firestore al anfitrión.
       const delay = ANSWER_REVEAL_MS;
       autoAdvanceTimeout = setTimeout(() => {
         autoAdvanceTimeout = null;
@@ -4556,6 +4572,9 @@ input:focus,select:focus {border-color:#a2223e;box-shadow:0 0 0 4px #ba395134}
     function renderAnimatedRankingList(box, rankedPlayers, { emptyText = "Sin puntuaciones", highlightMe = true } = {}) {
       if (!box) return;
 
+      const currentAnswerKey = box.id === "rankingList" && getRoundKey() && !isAnswerRevealed()
+        ? String(room.currentQuestion || 0)
+        : null;
       const oldPositions = captureRankingPositions(box);
       const renderToken = ++rankingRenderToken;
       box.innerHTML = "";
@@ -4569,6 +4588,7 @@ input:focus,select:focus {border-color:#a2223e;box-shadow:0 0 0 4px #ba395134}
         const targetScore = Number(player.score || 0);
         const currentDisplay = getDisplayedScore(player.id, targetScore);
         const answerClass = getCurrentQuestionAnswerClass(player);
+        const pending = currentAnswerKey !== null && !player.answers?.[currentAnswerKey];
         const div = document.createElement("div");
         div.className = "player-chip" + (highlightMe && player.id === playerId ? " me" : "") + (answerClass ? ` ${answerClass}` : "");
         div.dataset.playerId = player.id;
@@ -4577,6 +4597,7 @@ input:focus,select:focus {border-color:#a2223e;box-shadow:0 0 0 4px #ba395134}
             <span class="rank-number">${index + 1}</span>
             <span class="player-avatar">${escapeHtml(player.avatar || "🙂")}</span>
             <span class="player-name">${escapeHtml(player.name)}</span>
+            ${pending ? '<span class="player-thinking" role="img" aria-label="Pendiente de responder" title="Todavía no ha respondido">?</span>' : ""}
           </span>
           <span class="score-value" data-score-player-id="${escapeHtml(player.id)}">${currentDisplay}</span>
         `;
